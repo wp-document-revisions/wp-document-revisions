@@ -236,6 +236,7 @@ class WP_Document_Revisions {
 		if ( '' !== apply_filters( 'document_stop_file_access_pattern', '' ) ) {
 			add_action( 'generate_rewrite_rules', array( $this, 'generate_rewrite_rules' ) );
 			add_filter( 'mod_rewrite_rules', array( $this, 'mod_rewrite_rules' ) );
+			add_action( 'admin_init', array( $this, 'refresh_access_rule' ) );
 		}
 		add_filter( 'rewrite_rules_array', array( $this, 'revision_rewrite' ) );
 		add_filter( 'transient_rewrite_rules', array( $this, 'revision_rewrite' ) );
@@ -361,11 +362,29 @@ class WP_Document_Revisions {
 			$user->get_role_caps();
 		}
 		flush_rewrite_rules();
-		update_option( 'wpdr_db_version', '1.0' );
+		update_option( 'wpdr_db_version', '1.1' );
 		if ( ! current_user_can( 'edit_documents' ) ) {
 			// Unfortunately we cannot create a message directly out of the activation process, so create transient data.
 			set_transient( 'wpdr_activation_issue', get_current_user_id() );
 		}
+	}
+
+	/**
+	 * Rewrites .htaccess once on sites that opted in to blocking direct file access.
+	 *
+	 * Before 5.8.6 the rule started with a slash, so it never matched in .htaccess and files
+	 * stayed reachable. The fixed rule only reaches .htaccess when the rules are flushed in
+	 * admin, where WordPress can write the file.
+	 *
+	 * @since 5.8.6
+	 * @return void
+	 */
+	public function refresh_access_rule(): void {
+		if ( version_compare( (string) get_option( 'wpdr_db_version', '1.0' ), '1.1', '>=' ) ) {
+			return;
+		}
+		flush_rewrite_rules();
+		update_option( 'wpdr_db_version', '1.1' );
 	}
 
 	/**
