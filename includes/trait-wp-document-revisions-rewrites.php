@@ -231,9 +231,13 @@ trait WP_Document_Revisions_Rewrites {
 		 *
 		 * See above for definition.
 		 */
-		$path_to = trailingslashit( $home_root . apply_filters( 'document_stop_file_access_pattern', '' ) );
+		// In .htaccess, Apache matches the path relative to the site's directory, with no leading
+		// slash, so the pattern must not include the home path or start with a slash. It stays
+		// unanchored because the filter may return just the trailing part of the path, and NC
+		// keeps it matching on case-insensitive file systems.
+		$path_to = trailingslashit( ltrim( apply_filters( 'document_stop_file_access_pattern', '' ), '/' ) );
 		// check that the URL points to a file with an MD5 format name. If so, return Forbidden.
-		$rules = preg_replace( '|RewriteRule \^WPDR ' . $home_root . '- \[QSA,L\]|', "RewriteCond %{REQUEST_FILENAME} -f\nRewriteRule $path_to(\d{4}/\d{2}/)?[a-f0-9]{32}(\.\w{1,7})?/?$ /- [F]", $rules );
+		$rules = preg_replace( '|RewriteRule \^WPDR ' . $home_root . '- \[QSA,L\]|', "RewriteCond %{REQUEST_FILENAME} -f\nRewriteRule $path_to(\d{4}/\d{2}/)?[a-f0-9]{32}(\.\w{1,7})?/?$ /- [F,NC]", $rules );
 		return $rules;
 	}
 
