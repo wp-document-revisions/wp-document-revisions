@@ -82,6 +82,25 @@ trait WP_Document_Revisions_Revisions {
 	}
 
 	/**
+	 * Counts a document's versions as its Revision Log lists them.
+	 *
+	 * The document comes first in get_revisions(), and usually its latest revision is a copy of
+	 * it, so that copy isn't counted twice. When the latest revision holds a different file (e.g.
+	 * after Validate Structure links a newer upload) or there is none, nothing is subtracted.
+	 *
+	 * @since 5.8.6
+	 * @param int $post_id the document ID.
+	 */
+	public function count_revisions( int $post_id ): int {
+		$revisions = array_values( $this->get_revisions( $post_id ) );
+		$count     = count( $revisions );
+		if ( $count > 1 && $this->extract_document_id( $revisions[0]->post_content ) === $this->extract_document_id( $revisions[1]->post_content ) ) {
+			--$count;
+		}
+		return $count;
+	}
+
+	/**
 	 * Copies a list of revisions so callers can't change the cached objects.
 	 *
 	 * The non-persistent object cache returns arrays by value, but the WP_Post objects

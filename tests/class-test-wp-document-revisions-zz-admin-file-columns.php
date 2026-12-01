@@ -44,10 +44,12 @@ class Test_WP_Document_Revisions_Zz_Admin_File_Columns extends Test_Common_WPDR 
 		for ( $i = 1; $i <= 2; $i++ ) {
 			$factory->post->create(
 				array(
-					'post_type'   => 'revision',
-					'post_status' => 'inherit',
-					'post_parent' => self::$with_file,
-					'post_name'   => self::$with_file . '-revision-v1',
+					'post_type'    => 'revision',
+					'post_status'  => 'inherit',
+					'post_parent'  => self::$with_file,
+					'post_name'    => self::$with_file . '-revision-v1',
+					// Like a real save, each revision links the document's file.
+					'post_content' => get_post_field( 'post_content', self::$with_file ),
 				)
 			);
 		}

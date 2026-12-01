@@ -109,8 +109,7 @@ trait WP_Document_Revisions_Admin_List {
 	 */
 	public function file_columns_cb( string $column_name, int $post_id ): void {
 		if ( 'wpdr_revisions' === $column_name ) {
-			// get_revisions() includes the document itself.
-			echo esc_html( number_format_i18n( max( 0, count( self::$parent->get_revisions( $post_id ) ) - 1 ) ) );
+			echo esc_html( number_format_i18n( self::$parent->count_revisions( $post_id ) ) );
 			return;
 		}
 
