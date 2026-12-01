@@ -248,6 +248,20 @@ class Test_WP_Document_Revisions_Zz_Validate_Unlinked_Upload extends WP_UnitTest
 
 		// So the old file is not an orphan, and nothing is left to report.
 		self::assertFalse( $this->check( $new, $doc ) );
+
+		// No revision duplicates the document now, so it counts as a version of its own (#929).
+		wp_cache_delete( $doc, 'document_revisions' );
+		self::assertSame( 2, $wpdr->count_revisions( $doc ) );
+	}
+
+	/**
+	 * When the latest revision is a copy of the document, the copy isn't counted twice (#929).
+	 */
+	public function test_count_revisions_skips_the_documents_copy() {
+		global $wpdr;
+		list( $doc ) = $this->document();
+		wp_cache_delete( $doc, 'document_revisions' );
+		self::assertSame( count( $wpdr->get_revisions( $doc ) ) - 1, $wpdr->count_revisions( $doc ) );
 	}
 
 	/**
