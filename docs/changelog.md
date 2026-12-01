@@ -2,6 +2,13 @@
 
 Numbers in brackets show the issue number in https://github.com/wp-document-revisions/wp-document-revisions/issues/
 
+### 5.8.6
+
+* Security: on sites that block direct access to document files with the `document_stop_file_access_pattern` filter (off by default, Apache only), the block didn't work. The `.htaccess` rule the plugin wrote never matched, so anyone who knew a document file's stored name could still download it. The rule now matches, and the plugin rewrites `.htaccess` the next time someone loads a dashboard page. If WordPress can't write your `.htaccess` file, save Settings > Permalinks to see the rules to copy in by hand. If you also use the `document_serve_redirect_url` filter to send readers to the file's own address, the rule now blocks that redirect too ([GHSA-27ff-q64q-m928](https://github.com/wp-document-revisions/wp-document-revisions/security/advisories/GHSA-27ff-q64q-m928)). Thanks to [@Suizer](https://github.com/Suizer) for reporting it.
+* Security: a user who could edit other people's posts but not a document, such as an Editor on a site that removed the document capabilities from Editors, could detach the document's file through the WordPress media API. The file's stored name and address were then shown to anyone. Editing or deleting a document's file now also requires permission to edit or delete the document. Default roles aren't affected ([GHSA-2gvq-4h79-7hpx](https://github.com/wp-document-revisions/wp-document-revisions/security/advisories/GHSA-2gvq-4h79-7hpx)). Thanks to [@Suizer](https://github.com/Suizer) for reporting it.
+* Validate Structure now finds a newer upload that never became the document's file, which happened in the rare cases fixed in 5.8.1, and offers to link it. Before, it listed that upload as an orphan, and fixing that deleted the file. The file it replaces stays in the revision history. (#860) Thanks to [@NeilWJames](https://github.com/NeilWJames).
+* The revision count in the Document Library and in the Revisions column on the Documents screen no longer comes up one short after that fix, or for a document with no revisions. (#929, #932) Thanks to [@NeilWJames](https://github.com/NeilWJames) for reporting it.
+
 ### 5.8.5
 
 * Ready for WordPress 7.2. On sites that edit documents in the block editor (turned on with the `document_use_block_editor` filter), WordPress 7.2 would have saved an image uploaded as a document's file, such as a JPG or PNG uploaded in Chrome, to the public uploads folder under its original name. Document screens now keep using the classic upload path, so the file gets the usual protected, hashed name. Sites using the classic editor, the default, and non-image files like PDFs weren't affected. (#925)
