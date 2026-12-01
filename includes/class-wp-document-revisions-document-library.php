@@ -456,8 +456,7 @@ class WP_Document_Revisions_Document_Library {
 				return $table ? $time : sprintf( esc_html__( 'Updated %s', 'wp-document-revisions' ), $time );
 
 			case 'revisions':
-				// get_revisions() includes the document itself, which duplicates its latest revision.
-				$count = max( 1, count( $wpdr->get_revisions( $id ) ) - 1 );
+				$count = max( 1, $wpdr->count_revisions( $id ) );
 				if ( $table ) {
 					return esc_html( number_format_i18n( $count ) );
 				}
