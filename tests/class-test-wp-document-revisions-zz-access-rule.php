@@ -18,7 +18,7 @@ class Test_WP_Document_Revisions_Zz_Access_Rule extends WP_UnitTestCase {
 	 */
 	public function test_rule_has_no_leading_slash_at_domain_root() {
 		$this->assertSame(
-			"RewriteCond %{REQUEST_FILENAME} -f\nRewriteRule wp-content/uploads/(\d{4}/\d{2}/)?[a-f0-9]{32}(\.\w{1,7})?/?$ /- [F]",
+			"RewriteCond %{REQUEST_FILENAME} -f\nRewriteRule wp-content/uploads/(\d{4}/\d{2}/)?[a-f0-9]{32}(\.\w{1,7})?/?$ /- [F,NC]",
 			$this->rule( 'http://example.org', 'wp-content/uploads' )
 		);
 	}
@@ -28,7 +28,7 @@ class Test_WP_Document_Revisions_Zz_Access_Rule extends WP_UnitTestCase {
 	 */
 	public function test_rule_has_no_home_path_in_subdirectory() {
 		$this->assertSame(
-			"RewriteCond %{REQUEST_FILENAME} -f\nRewriteRule wp-content/uploads/(\d{4}/\d{2}/)?[a-f0-9]{32}(\.\w{1,7})?/?$ /- [F]",
+			"RewriteCond %{REQUEST_FILENAME} -f\nRewriteRule wp-content/uploads/(\d{4}/\d{2}/)?[a-f0-9]{32}(\.\w{1,7})?/?$ /- [F,NC]",
 			$this->rule( 'http://example.org/blog', '/wp-content/uploads/' )
 		);
 	}
