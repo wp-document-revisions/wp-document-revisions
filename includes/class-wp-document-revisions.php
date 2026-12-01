@@ -201,6 +201,7 @@ class WP_Document_Revisions {
 		add_action( 'init', array( $this, 'register_ct' ), 2000 ); // note: low priority to allow for edit flow/publishpress support.
 		add_action( 'admin_init', array( $this, 'initialize_workflow_states' ) );
 		add_filter( 'pre_insert_term', array( $this, 'restrict_workflow_state_insert' ), 10, 2 );
+		add_filter( 'map_meta_cap', array( $this, 'map_document_attachment_caps' ), 10, 4 );
 
 		// Abilities API (WP 6.9+).
 		add_action( 'wp_abilities_api_categories_init', array( $this, 'register_ability_category' ) );
@@ -366,6 +367,32 @@ class WP_Document_Revisions {
 			// Unfortunately we cannot create a message directly out of the activation process, so create transient data.
 			set_transient( 'wpdr_activation_issue', get_current_user_id() );
 		}
+	}
+
+	/**
+	 * Requires the matching document capability to edit or delete a document's attachment.
+	 *
+	 * WordPress checks an attachment's own author and the generic post capabilities, so without
+	 * this a user who may not touch a document could still edit its file through the Media
+	 * endpoints, e.g. unparent it so its details are no longer hidden.
+	 *
+	 * @since 5.8.6
+	 *
+	 * @param string[] $caps    Primitive capabilities required.
+	 * @param string   $cap     Capability being checked.
+	 * @param int      $user_id User ID.
+	 * @param mixed[]  $args    Arguments; the post ID first.
+	 * @return string[]
+	 */
+	public function map_document_attachment_caps( array $caps, string $cap, int $user_id, array $args ): array {
+		if ( ! in_array( $cap, array( 'edit_post', 'delete_post' ), true ) || empty( $args[0] ) ) {
+			return $caps;
+		}
+		$attachment = get_post( (int) $args[0] );
+		if ( ! $attachment || 'attachment' !== $attachment->post_type || ! $attachment->post_parent || 'document' !== get_post_type( $attachment->post_parent ) ) {
+			return $caps;
+		}
+		return array_values( array_unique( array_merge( $caps, map_meta_cap( $cap, $user_id, $attachment->post_parent ) ) ) );
 	}
 
 	/**
