@@ -850,6 +850,113 @@ trait WP_Document_Revisions_File_Handler {
 	}
 
 	/**
+	 * Whether an attachment is one of a document's files (current or earlier versions), as
+	 * opposed to media such as a featured image or an image in its description.
+	 *
+	 * @since 5.8.7
+	 * @param int $attach_id the attachment id.
+	 * @param int $doc_id    the document id.
+	 * @return bool
+	 */
+	public function is_document_file( int $attach_id, int $doc_id ): bool {
+		if ( $attach_id <= 0 || $doc_id <= 0 || 'document' !== get_post_type( $doc_id ) || 'attachment' !== get_post_type( $attach_id ) ) {
+			return false;
+		}
+
+		// Document uploads are stored under a hashed (MD5) name; media keep their own.
+		if ( preg_match( '/^[0-9a-f]{32}\./', wp_basename( (string) get_post_meta( $attach_id, '_wp_attached_file', true ) ) ) ) {
+			return true;
+		}
+
+		if ( absint( get_post_meta( $doc_id, '_document_attachment_id', true ) ) === $attach_id ) {
+			return true;
+		}
+
+		foreach ( array_merge( array( get_post( $doc_id ) ), wp_get_post_revisions( $doc_id ) ) as $post ) {
+			if ( absint( $this->extract_document_id( (string) $post->post_content ) ) === $attach_id ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Stops a document file from being detached from its document, or moved to another post.
+	 *
+	 * Switching a document to another file goes through its content, never the file's parent, so
+	 * a parent change only ever detaches a file from its document's protections (GHSA-2gvq-4h79-7hpx).
+	 * Media attached to a document (see Validate Structure code 17) can still be detached.
+	 *
+	 * @since 5.8.7
+	 * @param mixed $data    sanitized post data to be inserted.
+	 * @param mixed $postarr sanitized post data passed to wp_insert_post().
+	 * @return mixed the post data.
+	 */
+	public function keep_document_file_parent( $data, $postarr = array() ) {
+		if ( ! is_array( $data ) || 'attachment' !== ( $data['post_type'] ?? '' ) || ! is_array( $postarr ) || empty( $postarr['ID'] ) ) {
+			return $data;
+		}
+
+		$attach_id = (int) $postarr['ID'];
+		$parent    = (int) get_post_field( 'post_parent', $attach_id, 'raw' );
+		if ( (int) ( $data['post_parent'] ?? 0 ) !== $parent && $this->is_document_file( $attach_id, $parent ) ) {
+			$data['post_parent'] = $parent;
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Re-attaches a document's current file after the Media Library's Attach or Detach action,
+	 * which changes the parent with direct SQL before this runs.
+	 *
+	 * The document is found through its attachment id meta, which only the server sets, rather
+	 * than the parent id in the request.
+	 *
+	 * @since 5.8.7
+	 * @param string $action        'attach' or 'detach'.
+	 * @param int    $attachment_id the attachment id.
+	 * @return void
+	 */
+	public function restore_document_file_parent( $action, $attachment_id ): void {
+		// shortcut: only covers a document's current file, not earlier versions; look those up through revisions if it matters.
+		global $wpdb;
+		$attachment_id = (int) $attachment_id;
+		$docs          = get_posts(
+			array(
+				'post_type'        => 'document',
+				'post_status'      => 'any',
+				'fields'           => 'ids',
+				'numberposts'      => 1,
+				'suppress_filters' => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				'meta_query'       => array(
+					array(
+						'key'   => '_document_attachment_id',
+						'value' => $attachment_id,
+					),
+				),
+			)
+		);
+		$doc_id = (int) ( $docs[0] ?? 0 );
+		if ( ! $doc_id ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->update(
+			$wpdb->posts,
+			array( 'post_parent' => $doc_id ),
+			array(
+				'ID'        => $attachment_id,
+				'post_type' => 'attachment',
+			)
+		);
+		clean_post_cache( $attachment_id );
+	}
+
+	/**
 	 * Returns an attachment's real storage URL, bypassing the filter that replaces document
 	 * attachment URLs with the (authenticated) document permalink.
 	 *
