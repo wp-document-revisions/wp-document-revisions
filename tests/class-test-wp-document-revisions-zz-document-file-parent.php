@@ -188,13 +188,28 @@ class Test_WP_Document_Revisions_Zz_Document_File_Parent extends Test_Common_WPD
 	}
 
 	/**
+	 * Run the Media Library's Attach or Detach action the way core does: load-upload.php first,
+	 * then direct SQL, then wp_media_attach_action.
+	 *
+	 * @param string $action    'attach' or 'detach'.
+	 * @param int    $attach_id attachment id.
+	 * @param int    $parent_id new parent (attach) or the parent named in the request (detach).
+	 */
+	private function media_library_action( string $action, int $attach_id, int $parent_id ) {
+		global $wpdb;
+		$_REQUEST['media'] = array( (string) $attach_id );
+		do_action( 'load-upload.php' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->update( $wpdb->posts, array( 'post_parent' => 'attach' === $action ? $parent_id : 0 ), array( 'ID' => $attach_id ) );
+		do_action( 'wp_media_attach_action', $action, $attach_id, $parent_id );
+		unset( $_REQUEST['media'] );
+	}
+
+	/**
 	 * The Media Library's Detach action changes the parent with direct SQL; the file is re-attached.
 	 */
 	public function test_media_library_detach_is_undone() {
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$wpdb->update( $wpdb->posts, array( 'post_parent' => 0 ), array( 'ID' => self::$attach ) );
-		do_action( 'wp_media_attach_action', 'detach', self::$attach, self::$doc );
+		$this->media_library_action( 'detach', self::$attach, self::$doc );
 		$this->assertSame( self::$doc, $this->parent_of( self::$attach ) );
 	}
 
@@ -202,22 +217,41 @@ class Test_WP_Document_Revisions_Zz_Document_File_Parent extends Test_Common_WPD
 	 * The Media Library's Attach action can't move a document's file to another post.
 	 */
 	public function test_media_library_attach_elsewhere_is_undone() {
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$wpdb->update( $wpdb->posts, array( 'post_parent' => self::$other_doc ), array( 'ID' => self::$attach ) );
-		do_action( 'wp_media_attach_action', 'attach', self::$attach, self::$other_doc );
+		$this->media_library_action( 'attach', self::$attach, self::$other_doc );
 		$this->assertSame( self::$doc, $this->parent_of( self::$attach ) );
+	}
+
+	/**
+	 * An earlier version's file, which the attachment meta doesn't point to, is re-attached too.
+	 */
+	public function test_media_library_detach_of_earlier_version_is_undone() {
+		$old = self::factory()->attachment->create_object(
+			array(
+				'file'        => md5( 'old' ) . '.txt',
+				'post_parent' => self::$doc,
+			)
+		);
+		$this->media_library_action( 'detach', $old, self::$doc );
+		$this->assertSame( self::$doc, $this->parent_of( $old ) );
+		wp_delete_post( $old, true );
+	}
+
+	/**
+	 * The parent named in a Detach request is ignored; an unattached file stays unattached.
+	 */
+	public function test_media_library_detach_cannot_attach_to_named_parent() {
+		$file = self::factory()->attachment->create_object( array( 'file' => md5( 'loose' ) . '.txt' ) );
+		$this->media_library_action( 'detach', $file, self::$other_doc );
+		$this->assertSame( 0, $this->parent_of( $file ) );
+		wp_delete_post( $file, true );
 	}
 
 	/**
 	 * The Media Library's Detach action still works on media attached to a document.
 	 */
 	public function test_media_library_detach_of_media_child_sticks() {
-		global $wpdb;
 		$media = $this->media_child();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$wpdb->update( $wpdb->posts, array( 'post_parent' => 0 ), array( 'ID' => $media ) );
-		do_action( 'wp_media_attach_action', 'detach', $media, self::$doc );
+		$this->media_library_action( 'detach', $media, self::$doc );
 		$this->assertSame( 0, $this->parent_of( $media ) );
 		wp_delete_post( $media, true );
 	}

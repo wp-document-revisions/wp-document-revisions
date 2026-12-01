@@ -908,11 +908,25 @@ trait WP_Document_Revisions_File_Handler {
 	}
 
 	/**
-	 * Re-attaches a document's current file after the Media Library's Attach or Detach action,
-	 * which changes the parent with direct SQL before this runs.
+	 * Records the current parents of the attachments a Media Library request names, before
+	 * its Attach or Detach action changes them with direct SQL.
 	 *
-	 * The document is found through its attachment id meta, which only the server sets, rather
-	 * than the parent id in the request.
+	 * @since 5.8.7
+	 * @return void
+	 */
+	public function note_media_parents(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only reads the ids; core checks the nonce before changing anything.
+		$ids = isset( $_REQUEST['media'] ) ? array_map( 'absint', (array) wp_unslash( $_REQUEST['media'] ) ) : array();
+		foreach ( $ids as $attach_id ) {
+			self::$media_parents[ $attach_id ] = (int) get_post_field( 'post_parent', $attach_id, 'raw' );
+		}
+	}
+
+	/**
+	 * Re-attaches a document file after the Media Library's Attach or Detach action moved it.
+	 *
+	 * Uses the parent recorded from the database before the action ran, not the parent id in
+	 * the request, which the user controls.
 	 *
 	 * @since 5.8.7
 	 * @param string $action        'attach' or 'detach'.
@@ -920,27 +934,10 @@ trait WP_Document_Revisions_File_Handler {
 	 * @return void
 	 */
 	public function restore_document_file_parent( $action, $attachment_id ): void {
-		// shortcut: only covers a document's current file, not earlier versions; look those up through revisions if it matters.
 		global $wpdb;
 		$attachment_id = (int) $attachment_id;
-		$docs          = get_posts(
-			array(
-				'post_type'        => 'document',
-				'post_status'      => 'any',
-				'fields'           => 'ids',
-				'numberposts'      => 1,
-				'suppress_filters' => true,
-				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-				'meta_query'       => array(
-					array(
-						'key'   => '_document_attachment_id',
-						'value' => $attachment_id,
-					),
-				),
-			)
-		);
-		$doc_id = (int) ( $docs[0] ?? 0 );
-		if ( ! $doc_id ) {
+		$doc_id        = self::$media_parents[ $attachment_id ] ?? 0;
+		if ( ! $this->is_document_file( $attachment_id, $doc_id ) ) {
 			return;
 		}
 

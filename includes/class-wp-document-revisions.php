@@ -106,6 +106,16 @@ class WP_Document_Revisions {
 	private static $media_upload_url = '';
 
 	/**
+	 * Parents of the attachments a Media Library Attach or Detach request names, read before
+	 * core changes them.
+	 *
+	 * @var array<int, int> attachment id => parent id.
+	 *
+	 * @since 5.8.7
+	 */
+	private static $media_parents = array();
+
+	/**
 	 * Identify if processing document or image directory.
 	 *
 	 * @return bool
@@ -277,6 +287,7 @@ class WP_Document_Revisions {
 		// A document file stays attached to its document, whoever edits it.
 		add_filter( 'wp_insert_attachment_data', array( $this, 'keep_document_file_parent' ), 20, 2 );
 		add_filter( 'wp_insert_post_data', array( $this, 'keep_document_file_parent' ), 20, 2 );
+		add_action( 'load-upload.php', array( $this, 'note_media_parents' ) );
 		add_action( 'wp_media_attach_action', array( $this, 'restore_document_file_parent' ), 10, 2 );
 		// Hide slug by changing metadata name - do early in case of WPML.
 		add_filter( 'wp_generate_attachment_metadata', array( $this, 'hide_doc_attach_slug' ), 5, 3 );
