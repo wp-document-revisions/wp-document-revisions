@@ -954,6 +954,39 @@ trait WP_Document_Revisions_File_Handler {
 	}
 
 	/**
+	 * Refuses a REST media update that attaches a file to a post that doesn't exist or that the
+	 * user can't edit, the same rule core applies when media is uploaded to a post. Detaching
+	 * (parent 0) is left alone. Only REST is checked: programmatic callers, like WP-CLI and cron,
+	 * run without a user and check capabilities themselves.
+	 *
+	 * @since 5.8.7
+	 * @param stdClass|WP_Error $prepared the attachment about to be saved.
+	 * @param WP_REST_Request   $request  the request.
+	 * @return stdClass|WP_Error the attachment, or an error if the new parent is refused.
+	 */
+	public function check_rest_media_parent( $prepared, $request ) {
+		if ( is_wp_error( $prepared ) || ! isset( $request['post'] ) ) {
+			return $prepared;
+		}
+
+		$parent  = (int) $request['post'];
+		$current = empty( $prepared->ID ) ? 0 : (int) get_post_field( 'post_parent', (int) $prepared->ID, 'raw' );
+		if ( 0 === $parent || $current === $parent ) {
+			return $prepared;
+		}
+
+		if ( ! get_post( $parent ) ) {
+			return new WP_Error( 'rest_post_invalid_id', __( 'Invalid parent post ID.', 'wp-document-revisions' ), array( 'status' => 400 ) );
+		}
+
+		if ( ! current_user_can( 'edit_post', $parent ) ) {
+			return new WP_Error( 'rest_cannot_edit', __( 'Sorry, you are not allowed to attach media to this post.', 'wp-document-revisions' ), array( 'status' => rest_authorization_required_code() ) );
+		}
+
+		return $prepared;
+	}
+
+	/**
 	 * Returns an attachment's real storage URL, bypassing the filter that replaces document
 	 * attachment URLs with the (authenticated) document permalink.
 	 *

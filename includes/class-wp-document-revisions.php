@@ -289,6 +289,8 @@ class WP_Document_Revisions {
 		add_filter( 'wp_insert_post_data', array( $this, 'keep_document_file_parent' ), 20, 2 );
 		add_action( 'load-upload.php', array( $this, 'note_media_parents' ) );
 		add_action( 'wp_media_attach_action', array( $this, 'restore_document_file_parent' ), 10, 2 );
+		// Core checks the new parent on media upload and in the Media Library, but not on a REST update.
+		add_filter( 'rest_pre_insert_attachment', array( $this, 'check_rest_media_parent' ), 10, 2 );
 		// Hide slug by changing metadata name - do early in case of WPML.
 		add_filter( 'wp_generate_attachment_metadata', array( $this, 'hide_doc_attach_slug' ), 5, 3 );
 		add_filter( 'wp_generate_attachment_metadata', array( $this, 'end_document_upload' ), 20, 2 );

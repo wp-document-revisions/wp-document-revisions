@@ -255,4 +255,94 @@ class Test_WP_Document_Revisions_Zz_Document_File_Parent extends Test_Common_WPD
 		$this->assertSame( 0, $this->parent_of( $media ) );
 		wp_delete_post( $media, true );
 	}
+
+	/**
+	 * Updates a file's parent through the media endpoint.
+	 *
+	 * @param int $attach_id attachment id.
+	 * @param int $parent_id new parent.
+	 */
+	private function rest_set_parent( int $attach_id, int $parent_id ): WP_REST_Response {
+		$request = new WP_REST_Request( 'POST', '/wp/v2/media/' . $attach_id );
+		$request->set_body_params( array( 'post' => $parent_id ) );
+		return rest_do_request( $request );
+	}
+
+	/**
+	 * An author's own file, and a post of the admin's that the author can't edit.
+	 *
+	 * @return int[] author id, the author's file, the admin's post.
+	 */
+	private function author_file_and_others_post(): array {
+		$author = self::factory()->user->create( array( 'role' => 'author' ) );
+		$file   = self::factory()->attachment->create_object(
+			array(
+				'file'        => 'photo.jpg',
+				'post_author' => $author,
+			)
+		);
+		$post   = self::factory()->post->create( array( 'post_author' => self::$admin ) );
+		return array( $author, $file, $post );
+	}
+
+	/**
+	 * The media endpoint refuses a new parent the user can't edit.
+	 */
+	public function test_rest_cannot_attach_to_post_user_cannot_edit() {
+		list( $author, $file, $post ) = $this->author_file_and_others_post();
+		wp_set_current_user( $author );
+
+		$this->assertSame( 403, $this->rest_set_parent( $file, $post )->get_status() );
+		$this->assertSame( 0, $this->parent_of( $file ) );
+		wp_delete_post( $file, true );
+		wp_delete_post( $post, true );
+	}
+
+	/**
+	 * The media endpoint refuses a new parent that doesn't exist.
+	 */
+	public function test_rest_cannot_attach_to_missing_post() {
+		list( $author, $file, $post ) = $this->author_file_and_others_post();
+		wp_set_current_user( $author );
+
+		$this->assertSame( 400, $this->rest_set_parent( $file, PHP_INT_MAX )->get_status() );
+		$this->assertSame( 0, $this->parent_of( $file ) );
+		wp_delete_post( $file, true );
+		wp_delete_post( $post, true );
+	}
+
+	/**
+	 * The media endpoint still attaches to a post the user can edit, and still detaches.
+	 */
+	public function test_rest_can_attach_to_own_post_and_detach() {
+		list( $author, $file, $post ) = $this->author_file_and_others_post();
+		$own                          = self::factory()->post->create( array( 'post_author' => $author ) );
+		wp_set_current_user( $author );
+
+		$this->assertSame( 200, $this->rest_set_parent( $file, $own )->get_status() );
+		$this->assertSame( $own, $this->parent_of( $file ) );
+		$this->assertSame( 200, $this->rest_set_parent( $file, 0 )->get_status() );
+		$this->assertSame( 0, $this->parent_of( $file ) );
+		wp_delete_post( $file, true );
+		wp_delete_post( $post, true );
+		wp_delete_post( $own, true );
+	}
+
+	/**
+	 * Code with no current user, like WP-CLI or cron, can still set any parent.
+	 */
+	public function test_programmatic_parent_change_needs_no_user() {
+		list( $author, $file, $post ) = $this->author_file_and_others_post();
+		wp_set_current_user( 0 );
+
+		wp_update_post(
+			array(
+				'ID'          => $file,
+				'post_parent' => $post,
+			)
+		);
+		$this->assertSame( $post, $this->parent_of( $file ) );
+		wp_delete_post( $file, true );
+		wp_delete_post( $post, true );
+	}
 }
