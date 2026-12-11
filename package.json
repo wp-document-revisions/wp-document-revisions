@@ -63,7 +63,7 @@
       "uuid": "^14.0.0"
     },
     "@wordpress/scripts": {
-      "cssnano": "^9.0.0"
+      "cssnano": "^10.0.0"
     }
   },
   "jest": {
