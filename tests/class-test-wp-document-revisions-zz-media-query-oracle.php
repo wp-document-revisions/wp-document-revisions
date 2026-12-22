@@ -82,6 +82,17 @@ class Test_WP_Document_Revisions_Zz_Media_Query_Oracle extends Test_Common_WPDR 
 	}
 
 	/**
+	 * Re-adds the media query filters: the harness restores the hooks saved at the
+	 * first test, which predate the shared $wpdr_mr instance.
+	 */
+	public function set_up() {
+		parent::set_up();
+		global $wpdr_mr;
+		add_filter( 'rest_attachment_query', array( $wpdr_mr, 'flag_media_query' ) );
+		add_filter( 'posts_where', array( $wpdr_mr, 'hide_document_files_from_media_query' ), 10, 2 );
+	}
+
+	/**
 	 * Runs a media collection request and returns its X-WP-Total header.
 	 *
 	 * @param string               $method GET or HEAD.

@@ -312,6 +312,8 @@ class Test_WP_Document_Revisions_Rest extends Test_Common_WPDR {
 		add_filter( 'rest_prepare_document', array( $wpdr_mr, 'doc_clean_document' ), 10, 3 );
 		add_filter( 'rest_prepare_revision', array( $wpdr_mr, 'doc_clean_revision' ), 10, 3 );
 		add_filter( 'rest_prepare_attachment', array( $wpdr_mr, 'doc_clean_attachment' ), 10, 3 );
+		add_filter( 'rest_attachment_query', array( $wpdr_mr, 'flag_media_query' ) );
+		add_filter( 'posts_where', array( $wpdr_mr, 'hide_document_files_from_media_query' ), 10, 2 );
 
 		global $wp_rest_server;
 		// Two public posts.

@@ -403,7 +403,7 @@ class WP_Document_Revisions_Manage_Rest {
 	 * Marks a /wp/v2/media collection query to leave out document files, unless the
 	 * user can edit every document.
 	 *
-	 * doc_clean_attachment() only redacts the response. The search, slug, include,
+	 * The doc_clean_attachment() filter only redacts the response. The search, slug, include,
 	 * parent, author and date filters still run against the real rows, and core sends
 	 * X-WP-Total before its per-item read check (and skips that check on HEAD), so the
 	 * count would reveal the stored file name of documents the user cannot read.
