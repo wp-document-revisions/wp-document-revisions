@@ -801,20 +801,11 @@ trait WP_Document_Revisions_Admin_Settings {
 	/**
 	 * Exclude children of documents from query.
 	 *
-	 * Uses an uncorrelated subquery rather than joining wp_posts on itself, so the
-	 * set of document children is built once from the post_parent and
-	 * type_status_date indexes instead of being looked up for every attachment,
-	 * which is slow on large media libraries. (#725)
-	 *
 	 * @param string $where the original where statement.
 	 * @return string the modified where statement
 	 */
 	public function filter_media_where( string $where ): string {
-		global $wpdb;
-
-		$where .= " AND {$wpdb->posts}.ID NOT IN ( SELECT wpdr_child.ID FROM {$wpdb->posts} wpdr_child WHERE wpdr_child.post_parent IN ( SELECT wpdr_document.ID FROM {$wpdb->posts} wpdr_document WHERE wpdr_document.post_type = 'document' ) )";
-
-		return $where;
+		return self::$parent->exclude_document_children( $where );
 	}
 
 	/**

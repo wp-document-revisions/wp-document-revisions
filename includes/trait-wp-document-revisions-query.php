@@ -16,6 +16,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 trait WP_Document_Revisions_Query {
 
 	/**
+	 * Excludes children of documents from a posts query.
+	 *
+	 * Uses an uncorrelated subquery rather than joining wp_posts on itself, so the
+	 * set of document children is built once from the post_parent and
+	 * type_status_date indexes instead of being looked up for every attachment,
+	 * which is slow on large media libraries. (#725)
+	 *
+	 * @param string $where the original where statement.
+	 * @return string the modified where statement
+	 */
+	public function exclude_document_children( string $where ): string {
+		global $wpdb;
+
+		return $where . " AND {$wpdb->posts}.ID NOT IN ( SELECT wpdr_child.ID FROM {$wpdb->posts} wpdr_child WHERE wpdr_child.post_parent IN ( SELECT wpdr_document.ID FROM {$wpdb->posts} wpdr_document WHERE wpdr_document.post_type = 'document' ) )";
+	}
+
+	/**
 	 * Returns the.document attachment associated with a post.
 	 *
 	 * The attachment id comes from (forgeable) post_content, so the attachment is only
