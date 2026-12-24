@@ -45,7 +45,7 @@
     "@wordpress/date": "6.4.1",
     "@wordpress/e2e-test-utils-playwright": "3.5.1",
     "@wordpress/env": "^12.0.0",
-    "@wordpress/scripts": "^37.0.0",
+    "@wordpress/scripts": "^38.0.0",
     "@wordpress/shortcode": "5.4.1",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "~30.5.0",
