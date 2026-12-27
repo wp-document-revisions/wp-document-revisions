@@ -57,7 +57,6 @@ class WP_Document_Revisions_Manage_Rest {
 		add_filter( 'rest_prepare_revision', array( $this, 'doc_clean_revision' ), 10, 3 );
 		add_filter( 'rest_prepare_attachment', array( $this, 'doc_clean_attachment' ), 10, 3 );
 		add_filter( 'rest_attachment_query', array( $this, 'flag_media_query' ) );
-		add_filter( 'posts_where', array( $this, 'hide_document_files_from_media_query' ), 10, 2 );
 
 		// The attachment ID meta is server-only. Drop it from requests before core writes meta.
 		add_filter( 'rest_pre_insert_document', array( $this, 'drop_attachment_meta' ), 5, 2 );
@@ -424,6 +423,8 @@ class WP_Document_Revisions_Manage_Rest {
 		}
 
 		$args['wpdr_hide_document_files'] = true;
+		// Added here so it doesn't run on every query of every REST request.
+		add_filter( 'posts_where', array( $this, 'hide_document_files_from_media_query' ), 10, 2 );
 
 		return $args;
 	}
