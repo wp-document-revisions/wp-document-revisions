@@ -850,6 +850,143 @@ trait WP_Document_Revisions_File_Handler {
 	}
 
 	/**
+	 * Whether an attachment is one of a document's files (current or earlier versions), as
+	 * opposed to media such as a featured image or an image in its description.
+	 *
+	 * @since 5.8.7
+	 * @param int $attach_id the attachment id.
+	 * @param int $doc_id    the document id.
+	 * @return bool
+	 */
+	public function is_document_file( int $attach_id, int $doc_id ): bool {
+		if ( $attach_id <= 0 || $doc_id <= 0 || 'document' !== get_post_type( $doc_id ) || 'attachment' !== get_post_type( $attach_id ) ) {
+			return false;
+		}
+
+		// Document uploads are stored under a hashed (MD5) name; media keep their own.
+		if ( preg_match( '/^[0-9a-f]{32}\./', wp_basename( (string) get_post_meta( $attach_id, '_wp_attached_file', true ) ) ) ) {
+			return true;
+		}
+
+		if ( absint( get_post_meta( $doc_id, '_document_attachment_id', true ) ) === $attach_id ) {
+			return true;
+		}
+
+		foreach ( array_merge( array( get_post( $doc_id ) ), wp_get_post_revisions( $doc_id ) ) as $post ) {
+			if ( absint( $this->extract_document_id( (string) $post->post_content ) ) === $attach_id ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Stops a document file from being detached from its document, or moved to another post.
+	 *
+	 * Switching a document to another file goes through its content, never the file's parent, so
+	 * a parent change only ever detaches a file from its document's protections (GHSA-2gvq-4h79-7hpx).
+	 * Media attached to a document (see Validate Structure code 17) can still be detached.
+	 *
+	 * @since 5.8.7
+	 * @param mixed $data    sanitized post data to be inserted.
+	 * @param mixed $postarr sanitized post data passed to wp_insert_post().
+	 * @return mixed the post data.
+	 */
+	public function keep_document_file_parent( $data, $postarr = array() ) {
+		if ( ! is_array( $data ) || 'attachment' !== ( $data['post_type'] ?? '' ) || ! is_array( $postarr ) || empty( $postarr['ID'] ) ) {
+			return $data;
+		}
+
+		$attach_id = (int) $postarr['ID'];
+		$parent    = (int) get_post_field( 'post_parent', $attach_id, 'raw' );
+		if ( (int) ( $data['post_parent'] ?? 0 ) !== $parent && $this->is_document_file( $attach_id, $parent ) ) {
+			$data['post_parent'] = $parent;
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Records the current parents of the attachments a Media Library request names, before
+	 * its Attach or Detach action changes them with direct SQL.
+	 *
+	 * @since 5.8.7
+	 * @return void
+	 */
+	public function note_media_parents(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only reads the ids; core checks the nonce before changing anything.
+		$ids = isset( $_REQUEST['media'] ) ? array_map( 'absint', (array) wp_unslash( $_REQUEST['media'] ) ) : array();
+		foreach ( $ids as $attach_id ) {
+			self::$media_parents[ $attach_id ] = (int) get_post_field( 'post_parent', $attach_id, 'raw' );
+		}
+	}
+
+	/**
+	 * Re-attaches a document file after the Media Library's Attach or Detach action moved it.
+	 *
+	 * Uses the parent recorded from the database before the action ran, not the parent id in
+	 * the request, which the user controls.
+	 *
+	 * @since 5.8.7
+	 * @param string $action        'attach' or 'detach'.
+	 * @param int    $attachment_id the attachment id.
+	 * @return void
+	 */
+	public function restore_document_file_parent( $action, $attachment_id ): void {
+		global $wpdb;
+		$attachment_id = (int) $attachment_id;
+		$doc_id        = self::$media_parents[ $attachment_id ] ?? 0;
+		if ( ! $this->is_document_file( $attachment_id, $doc_id ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->update(
+			$wpdb->posts,
+			array( 'post_parent' => $doc_id ),
+			array(
+				'ID'        => $attachment_id,
+				'post_type' => 'attachment',
+			)
+		);
+		clean_post_cache( $attachment_id );
+	}
+
+	/**
+	 * Refuses a REST media update that attaches a file to a post that doesn't exist or that the
+	 * user can't edit, the same rule core applies when media is uploaded to a post. Detaching
+	 * (parent 0) is left alone. Only REST is checked: programmatic callers, like WP-CLI and cron,
+	 * run without a user and check capabilities themselves.
+	 *
+	 * @since 5.8.7
+	 * @param stdClass|WP_Error $prepared the attachment about to be saved.
+	 * @param WP_REST_Request   $request  the request.
+	 * @return stdClass|WP_Error the attachment, or an error if the new parent is refused.
+	 */
+	public function check_rest_media_parent( $prepared, $request ) {
+		if ( is_wp_error( $prepared ) || ! isset( $request['post'] ) ) {
+			return $prepared;
+		}
+
+		$parent  = (int) $request['post'];
+		$current = empty( $prepared->ID ) ? 0 : (int) get_post_field( 'post_parent', (int) $prepared->ID, 'raw' );
+		if ( 0 === $parent || $current === $parent ) {
+			return $prepared;
+		}
+
+		if ( ! get_post( $parent ) ) {
+			return new WP_Error( 'rest_post_invalid_id', __( 'Invalid parent post ID.', 'wp-document-revisions' ), array( 'status' => 400 ) );
+		}
+
+		if ( ! current_user_can( 'edit_post', $parent ) ) {
+			return new WP_Error( 'rest_cannot_edit', __( 'Sorry, you are not allowed to attach media to this post.', 'wp-document-revisions' ), array( 'status' => rest_authorization_required_code() ) );
+		}
+
+		return $prepared;
+	}
+
+	/**
 	 * Returns an attachment's real storage URL, bypassing the filter that replaces document
 	 * attachment URLs with the (authenticated) document permalink.
 	 *

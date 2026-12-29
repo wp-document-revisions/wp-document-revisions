@@ -106,6 +106,16 @@ class WP_Document_Revisions {
 	private static $media_upload_url = '';
 
 	/**
+	 * Parents of the attachments a Media Library Attach or Detach request names, read before
+	 * core changes them.
+	 *
+	 * @var array<int, int> attachment id => parent id.
+	 *
+	 * @since 5.8.7
+	 */
+	private static $media_parents = array();
+
+	/**
 	 * Identify if processing document or image directory.
 	 *
 	 * @return bool
@@ -274,6 +284,13 @@ class WP_Document_Revisions {
 		// WP 6.0+ filters attachments with wp_insert_attachment_data; 5.9 with wp_insert_post_data.
 		add_filter( 'wp_insert_attachment_data', array( $this, 'unparent_media_upload' ), 10, 3 );
 		add_filter( 'wp_insert_post_data', array( $this, 'unparent_media_upload' ), 10, 3 );
+		// A document file stays attached to its document, whoever edits it.
+		add_filter( 'wp_insert_attachment_data', array( $this, 'keep_document_file_parent' ), 20, 2 );
+		add_filter( 'wp_insert_post_data', array( $this, 'keep_document_file_parent' ), 20, 2 );
+		add_action( 'load-upload.php', array( $this, 'note_media_parents' ) );
+		add_action( 'wp_media_attach_action', array( $this, 'restore_document_file_parent' ), 10, 2 );
+		// Core checks the new parent on media upload and in the Media Library, but not on a REST update.
+		add_filter( 'rest_pre_insert_attachment', array( $this, 'check_rest_media_parent' ), 10, 2 );
 		// Hide slug by changing metadata name - do early in case of WPML.
 		add_filter( 'wp_generate_attachment_metadata', array( $this, 'hide_doc_attach_slug' ), 5, 3 );
 		add_filter( 'wp_generate_attachment_metadata', array( $this, 'end_document_upload' ), 20, 2 );
