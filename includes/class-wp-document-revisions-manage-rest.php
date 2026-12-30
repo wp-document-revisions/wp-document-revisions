@@ -56,6 +56,7 @@ class WP_Document_Revisions_Manage_Rest {
 		add_filter( 'rest_prepare_document', array( $this, 'doc_clean_document' ), 10, 3 );
 		add_filter( 'rest_prepare_revision', array( $this, 'doc_clean_revision' ), 10, 3 );
 		add_filter( 'rest_prepare_attachment', array( $this, 'doc_clean_attachment' ), 10, 3 );
+		add_filter( 'rest_attachment_query', array( $this, 'flag_media_query' ) );
 
 		// The attachment ID meta is server-only. Drop it from requests before core writes meta.
 		add_filter( 'rest_pre_insert_document', array( $this, 'drop_attachment_meta' ), 5, 2 );
@@ -395,6 +396,56 @@ class WP_Document_Revisions_Manage_Rest {
 		}
 
 		return $response;
+	}
+
+	/**
+	 * Marks a /wp/v2/media collection query to leave out document files, unless the
+	 * user can edit every document.
+	 *
+	 * The doc_clean_attachment() filter only redacts the response. The search, slug, include,
+	 * parent, author and date filters still run against the real rows, and core sends
+	 * X-WP-Total before its per-item read check (and skips that check on HEAD), so the
+	 * count would reveal the stored file name of documents the user cannot read.
+	 *
+	 * @since 5.8.7
+	 *
+	 * @param array<string, mixed> $args WP_Query arguments for the media collection.
+	 * @return array<string, mixed>
+	 */
+	public function flag_media_query( $args ) {
+		if ( ! is_array( $args ) ) {
+			return $args;
+		}
+
+		// The same caps doc_clean_attachment() needs to leave any document file unredacted.
+		if ( current_user_can( 'edit_others_documents' ) && current_user_can( 'edit_private_documents' ) && current_user_can( 'edit_published_documents' ) ) {
+			return $args;
+		}
+
+		$args['wpdr_hide_document_files'] = true;
+		// Added here so it doesn't run on every query of every REST request.
+		add_filter( 'posts_where', array( $this, 'hide_document_files_from_media_query' ), 10, 2 );
+
+		return $args;
+	}
+
+	/**
+	 * Leaves document files out of a media query flagged by flag_media_query().
+	 *
+	 * Untyped: posts_where is a global filter, and other code may pass other types.
+	 *
+	 * @since 5.8.7
+	 *
+	 * @param string   $where the WHERE clause.
+	 * @param WP_Query $query the query.
+	 * @return string
+	 */
+	public function hide_document_files_from_media_query( $where, $query ) {
+		if ( ! is_string( $where ) || ! $query instanceof WP_Query || ! $query->get( 'wpdr_hide_document_files' ) ) {
+			return $where;
+		}
+
+		return self::$parent->exclude_document_children( $where );
 	}
 
 	/**

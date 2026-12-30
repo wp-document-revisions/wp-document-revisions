@@ -312,6 +312,7 @@ class Test_WP_Document_Revisions_Rest extends Test_Common_WPDR {
 		add_filter( 'rest_prepare_document', array( $wpdr_mr, 'doc_clean_document' ), 10, 3 );
 		add_filter( 'rest_prepare_revision', array( $wpdr_mr, 'doc_clean_revision' ), 10, 3 );
 		add_filter( 'rest_prepare_attachment', array( $wpdr_mr, 'doc_clean_attachment' ), 10, 3 );
+		add_filter( 'rest_attachment_query', array( $wpdr_mr, 'flag_media_query' ) );
 
 		global $wp_rest_server;
 		// Two public posts.
@@ -349,21 +350,14 @@ class Test_WP_Document_Revisions_Rest extends Test_Common_WPDR {
 		self::assertFalse( array_key_exists( 'wp:attachment', $p1['_links'] ), 'p1 attachment' );
 		self::assertFalse( array_key_exists( 'wp:attachment', $p2['_links'] ), 'p2 attachment' );
 
-		// try the attachment query via parent.
+		// the attachment query via parent leaves document files out (GHSA-98p7-x7f9-3w8j).
 		$request = new WP_REST_Request( 'GET', '/wp/v2/media' );
 		$request->set_param( 'parent', self::$editor_public_post );
 		$response = $wp_rest_server->dispatch( $request );
 
-		// can read it.
-		self::assertEquals( 200, $response->get_status(), 'cannot read attachment' );
-		$responses = $response->get_data();
-		self::assertEquals( 1, count( $responses ), 'not one response 1' );
-		$response = $responses[0];
-		self::assertSame( $response['type'], 'attachment', 'wrong type attachment 1' );
-
-		// elements are protected.
-		self::assertSame( $response['slug'], '<!-- protected -->', 'wrong status 1' );
-		self::assertSame( $response['title']['rendered'], '<!-- protected -->', 'wrong title 1' );
+		self::assertEquals( 200, $response->get_status(), 'media query failed' );
+		self::assertSame( array(), $response->get_data(), 'document file listed by parent' );
+		self::assertSame( 0, (int) $response->get_headers()['X-WP-Total'], 'document file counted by parent' );
 
 		// try the attachment query directly. Note a single array returned.
 		global $wpdr;

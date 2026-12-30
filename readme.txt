@@ -5,7 +5,7 @@ Tags: documents, document management, version control, collaboration, revisions
 Requires at least: 5.9
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 5.8.6
+Stable tag: 5.8.7
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -312,6 +312,10 @@ Need help? Check our [FAQ](https://wp-document-revisions.github.io/wp-document-r
 
 Numbers in brackets show the issue number in https://github.com/wp-document-revisions/wp-document-revisions/issues/
 
+= 5.8.7 =
+
+* Security: anyone, without logging in, could work out the stored file name of a document's files by searching the WordPress media API and watching the number of results change. Document files sit in the uploads folder by default, so on sites that don't block that folder, anyone could use the name to download the files of private, draft and password-protected documents, or any earlier version of a document. Media API lists and searches now leave out document files unless the user can edit every document. On sites that turn on documents in the REST API with the `document_show_in_rest` filter (off by default), this also means `/wp/v2/media?parent=<document id>` no longer lists a document's files for other users. Updating doesn't rename existing files, so if you think a file's name was exposed, upload the file to a new document and permanently delete the old one (a document in the Trash keeps its files) ([GHSA-98p7-x7f9-3w8j](https://github.com/wp-document-revisions/wp-document-revisions/security/advisories/GHSA-98p7-x7f9-3w8j)). Thanks to [@Nick-Did-It](https://github.com/Nick-Did-It) for reporting it and [@NeilWJames](https://github.com/NeilWJames) for improving the fix.
+
 = 5.8.6 =
 
 * Security: on sites that block direct access to document files with the `document_stop_file_access_pattern` filter (off by default, Apache only), the block didn't work. The `.htaccess` rule the plugin wrote never matched, so anyone who knew a document file's stored name could still download it. The rule now matches, and the plugin rewrites `.htaccess` the next time someone loads a dashboard page. If WordPress can't write your `.htaccess` file, save Settings > Permalinks to see the rules to copy in by hand. If you also use the `document_serve_redirect_url` filter to send readers to the file's own address, the rule now blocks that redirect too ([GHSA-27ff-q64q-m928](https://github.com/wp-document-revisions/wp-document-revisions/security/advisories/GHSA-27ff-q64q-m928)). Thanks to [@Suizer](https://github.com/Suizer) for reporting it.
@@ -323,12 +327,5 @@ Numbers in brackets show the issue number in https://github.com/wp-document-revi
 
 * Ready for WordPress 7.2. On sites that edit documents in the block editor (turned on with the `document_use_block_editor` filter), WordPress 7.2 would have saved an image uploaded as a document's file, such as a JPG or PNG uploaded in Chrome, to the public uploads folder under its original name. Document screens now keep using the classic upload path, so the file gets the usual protected, hashed name. Sites using the classic editor, the default, and non-image files like PDFs weren't affected. (#925)
 * Tested up to WordPress 7.2. (#925)
-
-= 5.8.4 =
-
-* Email notifications can now be turned on on multisite. The notification settings on each site's Media screen saved, but the plugin read them from the network instead, so they never took effect and the checkboxes appeared to reset. Settings a site saved before this release take effect once you update, so emails may start going out. (#906, #917) Thanks to [@switchcasestudio](https://github.com/switchcasestudio).
-* Images uploaded as a document's featured image or into its description are no longer attached to the document as if they were document files. Before, Validate Structure could list them as inaccessible document files and offer to delete them. It now finds images attached this way in the past and offers to detach them instead, which leaves the images in the Media Library. Developers can adjust this with the new `document_keep_media_parent` and `document_validate_doc_type` filters. (#900) Thanks to [@NeilWJames](https://github.com/NeilWJames).
-* Deleting the plugin on multisite now removes its settings and document capabilities from every site, not just the main site. (#919) Thanks to [@switchcasestudio](https://github.com/switchcasestudio).
-* The WordPress.org plugin page now has an FAQ tab. Its answers were checked against the current plugin, and it explains how to email readers when a document is published with the Email Notice add-on. (#904, #905, #907)
 
 For complete changelog, see [GitHub](https://wp-document-revisions.github.io/wp-document-revisions/changelog/)
