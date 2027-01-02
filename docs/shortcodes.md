@@ -58,9 +58,9 @@ All these boolean variables can be entered without a value, which means true. A 
 
 When using the block version of the shortcode called `Document List`, some compromises have been necessary.
 
-Since queries are often selecting a single taxonomy value, the block provides the possibility to select single values from up to three taxonomies. Since there can be more than three taxomomies attached to documents, a filter `document_block_taxonomies` allows the list of taxonomies to be edited to select the taxonomies to be displayed.
+Since queries are often selecting a single taxonomy value, the block provides the possibility to select single values from up to three taxonomies. Since there can be more than three taxonomies attached to documents, a filter `document_block_taxonomies` allows the list of taxonomies to be edited to select the taxonomies to be displayed.
 
-The parameters `numberposts`, `order`, `orderby`, `show_edit`,`new_tab`, `show_thumb` and `show_descr` are directly supported. However, since there are many other parameters are possible, as well as different structures, additional parameters may be entered as a text field as held in the shortcode.
+The parameters `numberposts`, `order`, `orderby`, `show_edit`,`new_tab`, `show_thumb` and `show_descr` are directly supported. However, since many other parameters are possible, as well as different structures, additional parameters may be entered as a text field as held in the shortcode.
 
 ### Document Taxonomy Changes
 
